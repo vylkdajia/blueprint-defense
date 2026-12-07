@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blueprint Defense · sound test</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;background:#0b1722;color:#e3eef6;max-width:760px;margin:20px auto;padding:0 14px}
+button{font:inherit;font-weight:700;padding:8px 14px;margin:4px 6px 4px 0;border-radius:6px;border:1px solid #46c1e8;background:#12324a;color:#e3eef6;cursor:pointer}
+pre{background:#06121b;padding:10px;border-radius:6px;white-space:pre-wrap;font-size:13px}iframe{width:100%;height:420px;border:1px solid #234;margin-top:10px}</style></head>
+<body>
+<h2>Sound test</h2>
+<p>Press each button in order and say which ones you can hear. Then copy the box at the bottom (or take a screenshot) and send it.</p>
+<div>
+<button id="b1">1. Simple beep</button>
+<button id="b2">2. Game sounds (cannon, gun, laser)</button>
+<button id="b3">3. Game music (5 s)</button>
+<button id="cp">Copy report</button>
+</div>
+<pre id="out">Press button 1 first.</pre>
+<iframe id="g" title="game"></iframe>
+<script>
+const out=document.getElementById('out'),L=[];const log=s=>{L.push(s);out.textContent=L.join('\n')};
+let AC1;
+const info=(ac,name)=>name+': state '+ac.state+', sampleRate '+ac.sampleRate+', baseLatency '+(ac.baseLatency||0).toFixed(3)+', outputLatency '+(ac.outputLatency||0).toFixed(3)+(ac.sinkId!==undefined?', sinkId "'+ac.sinkId+'"':'');
+log('Browser: '+navigator.userAgent);
+document.getElementById('b1').onclick=async()=>{AC1=AC1||new AudioContext();await AC1.resume();const o=AC1.createOscillator(),gn=AC1.createGain();o.frequency.value=440;gn.gain.value=.3;o.connect(gn);gn.connect(AC1.destination);o.start();o.stop(AC1.currentTime+.6);log('1. '+info(AC1,'test page'))};
+// the newest game version, loaded in the frame below (same site), so its own sound code is measured
+fetch('index.html').then(r=>r.text()).then(t=>{const m=/"v":\s*"(\d+\.\d+\.\d+)"/.exec(t)||/v(\d+\.\d+\.\d+)\.html/.exec(t);const v=m?m[1]:'';document.getElementById('g').src='v'+v+'.html';log('Game version in the frame: v'+v)});
+function measure(W,sec,label){const an=W.eval('AC').createAnalyser();an.fftSize=2048;W.OUT().connect(an);const a=new Float32Array(2048);let pk=0,nan=0,sum=0,n=0;
+ const t0=performance.now();const iv=setInterval(()=>{an.getFloatTimeDomainData(a);for(const x of a){if(Number.isNaN(x)){nan++;continue}pk=Math.max(pk,Math.abs(x));sum+=x;n++}
+  if(performance.now()-t0>sec*1000){clearInterval(iv);an.disconnect();log(label+': peak '+pk.toFixed(4)+', average (DC) '+(n?(sum/n).toFixed(4):'-')+', NaN samples '+nan)}},50)}
+document.getElementById('b2').onclick=()=>{const W=document.getElementById('g').contentWindow;try{W.BD_AU();setTimeout(()=>{try{
+ log('2. '+info(W.eval('AC'),'game')+' | '+W.eval("'mute '+mute+', music '+MUS.on+', paused '+paused+', menu '+menu"));
+ measure(W,2.5,'2. game sound level');let i=0;const ks=['cannon','gun','laser','thunder','up'];const iv=setInterval(()=>{W.eval('for(const k in lastS)delete lastS[k]');W.snd(ks[i%ks.length]);if(++i>8)clearInterval(iv)},250)}catch(e){log('2. error: '+e)}},300)}catch(e){log('2. error: '+e)}};
+document.getElementById('b3').onclick=()=>{const W=document.getElementById('g').contentWindow;try{W.BD_AU();setTimeout(()=>{try{
+ W.eval("if(menu)pick('normal');paused=false;setMusic(true)");log('3. music on, '+info(W.eval('AC'),'game'));measure(W,5,'3. game music level')}catch(e){log('3. error: '+e)}},300)}catch(e){log('3. error: '+e)}};
+document.getElementById('cp').onclick=()=>{navigator.clipboard.writeText(out.textContent).then(()=>log('(copied)'),()=>log('(could not copy, please take a screenshot)'))};
+</script></body></html>
